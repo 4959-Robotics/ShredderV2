@@ -1,75 +1,68 @@
-# Python Imports
-from enum import Enum, auto
-
-# FRC Imports
 from wpilib import SendableChooser, SmartDashboard
-from commands2 import Command, cmd
 
-# Local Imports
-from subsystems import ExampleSubsystem
-from commands import ExampleCommand
-from util import FalconXboxController
+from wpimath.units import degreesToRotations
 
-class ControlMode(Enum):
-    TEST = auto()
-    PRACTICE = auto()
-    COMP = auto()
-    DEMO = auto()
-    
+# from pathplannerlib.auto import AutoBuilder
+
+from commands2 import Command
+from commands2.button import CommandXboxController
+import commands2.cmd as cmd
+
+from commands.DriveByStick import DriveByStick
+from subsystems.SwerveDrive.SwerveDrive import SwerveDrive
+from subsystems.SwerveDrive.SwerveModule import SwerveModule
+from subsystems.SwerveDrive.CustomPigeon2 import CustomPigeon2
 
 class RobotContainer:
-    """
-    RobotContainer is the Initial Container for an FRC Robot
-    """
-    __autoChooser:SendableChooser = SendableChooser()
+    # Variable Declaration
+    m_autoChooser:SendableChooser = None
 
     def __init__(self):
-        """
-        Initializes RobotContainer
-        """
-        ## Config
-        control_mode = ControlMode.TEST
-
         # Driver Controller
-        driver1 = FalconXboxController( 0 )
+        self.m_driver1 = CommandXboxController( 0 )
 
-        # Declare Subsystems
-        sysSample = ExampleSubsystem( 0 )
+        ## Declare Subsystems
+        #Drive
+        gyro = CustomPigeon2( 9, 'rio')
+        swerve_modules = [
+            SwerveModule("FL", 7, 8, 18, -0.235352 ),#degreesToRotations(97.471)),#
+            SwerveModule("FR", 1, 2, 12, -0.486572 ),#degreesToRotations(5.361)),#
+            SwerveModule("BL", 5, 6, 16, -0.673584 ),#degreesToRotations(298.828)),#
+            SwerveModule("BR", 3, 4, 14, -0.338 )#degreesToRotations(60.557)),#
+        ]
+        
+        self.drive = SwerveDrive( 'rio', swerve_modules, gyro )
 
-        # Commands
-        cmdSampleLeft = ExampleCommand(sysSample, driver1.getLeftX )
-        cmdSampleRight = ExampleCommand(sysSample, driver1.getRightX )
+        ## Commands
 
-        # Default Commands
-        sysSample.setDefaultCommand( cmdSampleLeft )
 
-        # Autonomous Chooser
-        self.__autoChooser.setDefaultOption( "1 - None", cmd.none() )
-        SmartDashboard.putData( "Autonomous Mode", self.__autoChooser )
+        ## Autonomous Chooser
+        # self.m_autoChooser = AutoBuilder.buildAutoChooser()
+        # self.m_autoChooser.setDefaultOption( "1 - None", cmd.none() )
+        # SmartDashboard.putData( "Autonomous Mode", self.m_autoChooser )
 
-        ## Setup Controls
-        match control_mode:
-            case ControlMode.TEST:
-                self.setControlsTest()
-            case ControlMode.PRACTICE:
-                self.setControlsPractice()
-            case ControlMode.COMP:
-                self.setControlsComp()
-            case ControlMode.DEMO:
-                self.setControlsDemo()
+        ## Default Commands
+        self.drive.setDefaultCommand( DriveByStick(
+            self.drive,
+            self.m_driver1.getLeftY,
+            self.m_driver1.getLeftX,
+            lambda: ( self.m_driver1.getLeftTriggerAxis() - self.m_driver1.getRightTriggerAxis() )
+        ) )
 
-    def setControlsTest(self):
-        pass
-    def setControlsPractice(self):
-        pass
-    def setControlsComp(self):
-        pass
-    def setControlsDemo(self):
-        pass
+        ## Put Data on SmartDashboard
+        SmartDashboard.putData( self.drive )
+        # SmartDashboard.putData( self.drive.getDefaultCommand() )
+
+        ## Controls
+        self.m_driver1.start().onTrue(cmd.runOnce(self.drive.sync_gyro))
+        # self.m_driver1.a().whileTrue( self.rightX )
+    
+    def sync_gyro_to_vision(self):
+        self.drive.sync_gyro()
 
     def getAutonomousCommand(self) -> Command:
-        """
-        Get the Autonomous Command that is currently selected in the AutoChooser Dropdown on the Shuffleboard / SmartDashboards
-        """
-        chooserValue = self.__autoChooser.getSelected()
-        return chooserValue if isinstance( chooserValue, Command ) else cmd.none()
+        chooserValue = self.m_autoChooser.getSelected()
+        if type(chooserValue) == Command:
+            return chooserValue
+        else:
+            return cmd.none()
