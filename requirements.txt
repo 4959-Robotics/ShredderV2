@@ -1,8 +1,8 @@
 ### RoboRio Installers
-robotpy-installer==2025.0.0
+robotpy-installer==2025.1.1
 
 ### RobotPy
-robotpy==2025.1.1.1
+robotpy==2025.3.2.2
 robotpy[commands2]
 robotpy[rev]
 robotpy[phoenix6]
